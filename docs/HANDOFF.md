@@ -68,3 +68,11 @@ node tools/preview.mjs
 - 無頭瀏覽器 E2E（暫存腳本測畢已刪除）：PASS（JS 語法、無寫死根路徑、桌面 `1280×800` Hit-Test 與 3 欄排版、新增／行內新增／標籤篩選／搜尋／`←`/`→` 搬移／HTML5 拖拉／Undo Toast／欄位新增刪除搬移／JSON 匯入驗證與合併復原、`zh-TW` 切換與重整還原、`de`／`ar` RTL 零溢位、手機 `390×844` 零溢位與全按鈕 ≥ 44px、`file://` 直開 `offline.html`；0 `console.error` / `pageerror` / HTTP 4xx+）。
 - 待實機驗收：iOS Safari / Android Chrome 主畫面安裝、頂端安全區、軟鍵盤彈出捲動、觸控長按操作、正式站 GoatCounter 入帳。
 - 轉正（移除 `Beta`）前待辦：補齊看板本體 18 語系翻譯、執行 5 角色黑盒假人驗貨（Persona QA）。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T14:39:18.089Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/kanban-board（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/kanban-board/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs kanban-board --sync --queue` 投遞至 `webApps` 待合批收錄。
