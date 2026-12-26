@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Kanban Board — a minimalist offline multi-column board with drag and drop, tag filtering, and JSON backup.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Kanban Board">
+  <meta property="og:description" content="Minimalist offline multi-column kanban board. No login, zero ads, instant drag and drop, tag filters, and JSON backup.">
+  <title>Kanban Board</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div id="errorFallback" class="error-banner" role="alert" hidden>
+    <span id="errorFallbackText">Something went wrong. Your saved data is safe.</span>
+    <div class="error-banner-actions">
+      <button id="errorReloadBtn" type="button" class="btn btn-subtle">Reload</button>
+      <button id="errorResetBtn" type="button" class="btn btn-danger-ghost">Reset board</button>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <svg class="brand-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="5" height="16" rx="1.5"></rect>
+          <rect x="9.5" y="4" width="5" height="11" rx="1.5"></rect>
+          <rect x="16" y="4" width="5" height="14" rx="1.5"></rect>
+        </svg>
+        <div class="title-stack">
+          <h1 id="appTitle" class="app-title" data-i18n="appTitle">Kanban Board</h1>
+          <span class="version-meta" dir="ltr"><span id="version">v001</span> · Beta <span class="author-tag">by TaiOne</span></span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="newCardBtn" type="button" class="btn btn-primary">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+            <path d="M10 4v12M4 10h12"></path>
+          </svg>
+          <span class="btn-label" data-i18n="newCard">New card</span>
+        </button>
+        <button id="help" type="button" class="btn btn-icon" aria-label="Help" aria-haspopup="dialog">
+          <svg viewBox="0 0 20 20" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="10" cy="10" r="8"></circle>
+            <path d="M7.8 7.7a2.3 2.3 0 0 1 4.4.8c0 1.4-2.2 1.8-2.2 3.2"></path>
+            <circle cx="10" cy="14.5" r=".7" fill="currentColor" stroke="none"></circle>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="toolbar" aria-label="Filter and backup">
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <circle cx="9" cy="9" r="5.5"></circle>
+          <path d="m13.2 13.2 3.6 3.6"></path>
+        </svg>
+        <input id="searchInput" type="search" autocomplete="off" spellcheck="false" placeholder="Search cards or tags…" data-i18n-placeholder="searchPlaceholder" aria-label="Search cards or tags">
+        <button id="clearSearchBtn" type="button" class="search-clear" aria-label="Clear search" hidden>
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="m5 5 10 10M15 5 5 15"></path>
+          </svg>
+        </button>
+      </div>
+      <div id="tagBar" class="tag-bar" role="group" aria-label="Filter by tag"></div>
+      <div class="toolbar-end">
+        <span id="cardSummary" class="card-summary" aria-live="polite">0</span>
+        <div class="backup-quick">
+          <button id="exportBtn" type="button" class="btn btn-ghost">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 14.5v1a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5v-1"></path>
+            </svg>
+            <span data-i18n="exportJson">Export JSON</span>
+          </button>
+          <button id="importBtn" type="button" class="btn btn-ghost">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 12.5V3.5m0 0-3.5 3.5M10 3.5l3.5 3.5M4 14.5v1a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5v-1"></path>
+            </svg>
+            <span data-i18n="importJson">Import JSON</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <nav id="mobileTabs" class="mobile-tabs" aria-label="Columns"></nav>
+
+    <main id="board" class="board" aria-label="Kanban board">
+      <div id="columnsHost" class="columns-host"></div>
+      <button id="addColBtn" type="button" class="add-column-tile">
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+          <path d="M10 4v12M4 10h12"></path>
+        </svg>
+        <span data-i18n="addColumn">Add column</span>
+      </button>
+    </main>
+  </div>
+
+  <input id="importFile" type="file" accept=".json,application/json" hidden>
+
+  <!-- Help dialog MUST be the first <dialog> so site.js finds it cleanly -->
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-header">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" class="btn btn-icon" aria-label="Close">×</button>
+    </form>
+
+    <div class="help-top-controls">
+      <label class="help-lang-label" for="language">
+        <span data-text="language">Language</span>
+        <select id="language" aria-label="Language"></select>
+      </label>
+      <button id="shareBtn" type="button" class="btn btn-subtle">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="15" cy="5" r="2"></circle>
+          <circle cx="5" cy="10" r="2"></circle>
+          <circle cx="15" cy="15" r="2"></circle>
+          <path d="m6.8 9.1 6.4-3.2M6.8 10.9l6.4 3.2"></path>
+        </svg>
+        <span data-i18n="shareApp">Share link</span>
+      </button>
+    </div>
+
+    <section class="help-section">
+      <h3 data-i18n="backupHeading">Board data &amp; backup</h3>
+      <p class="help-note" data-i18n="backupNote">All boards stay strictly in this browser. Export a JSON file regularly to back up or move between devices.</p>
+      <div class="help-actions-grid">
+        <button id="helpExportBtn" type="button" class="btn btn-subtle" data-i18n="exportJson">Export JSON</button>
+        <button id="helpImportBtn" type="button" class="btn btn-subtle" data-i18n="importJson">Import JSON</button>
+        <button id="helpAddColBtn" type="button" class="btn btn-subtle" data-i18n="addColumn">Add column</button>
+        <button id="resetBoardBtn" type="button" class="btn btn-danger-ghost" data-i18n="resetSample">Reset sample board</button>
+      </div>
+    </section>
+
+    <section class="help-section">
+      <h3 data-i18n="tipsHeading">Quick guide</h3>
+      <p data-i18n-html="tipMove"></p>
+      <p data-i18n-html="tipFilter"></p>
+      <p data-i18n-html="tipKeys"></p>
+    </section>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="kanban-board.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=kanban-board&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-i18n="moreApps">View TaiOne’s other apps ↗</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <dialog id="cardDialog" aria-labelledby="cardDialogTitle">
+    <form id="cardForm" class="modal-form">
+      <div class="dialog-header">
+        <h2 id="cardDialogTitle" data-i18n="newCard">New card</h2>
+        <button id="cardCloseBtn" type="button" class="btn btn-icon" aria-label="Close">×</button>
+      </div>
+
+      <label class="field">
+        <span data-i18n="fieldTitle">Title</span>
+        <input id="cardTitleInput" type="text" maxlength="120" required autocomplete="off" data-i18n-placeholder="titlePlaceholder" placeholder="What needs to be done?">
+      </label>
+
+      <label class="field">
+        <span data-i18n="fieldNotes">Notes</span>
+        <textarea id="cardNotesInput" rows="3" maxlength="1500" data-i18n-placeholder="notesPlaceholder" placeholder="Optional details, links, or checklist notes…"></textarea>
+      </label>
+
+      <div class="field-row">
+        <label class="field">
+          <span data-i18n="fieldColumn">Column</span>
+          <select id="cardColumnSelect"></select>
+        </label>
+        <label class="field">
+          <span data-i18n="fieldDue">Due date</span>
+          <input id="cardDueInput" type="date">
+        </label>
+      </div>
+
+      <fieldset class="field">
+        <legend data-i18n="fieldPriority">Priority</legend>
+        <div id="priorityGroup" class="segmented" role="group">
+          <button type="button" class="seg-btn" data-priority="low" data-i18n="prioLow">Low</button>
+          <button type="button" class="seg-btn" data-priority="normal" data-i18n="prioNormal">Normal</button>
+          <button type="button" class="seg-btn" data-priority="high" data-i18n="prioHigh">High</button>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <span class="field-label" data-i18n="fieldTags">Tags</span>
+        <div id="cardTagPicker" class="tag-picker"></div>
+        <div class="custom-tag-row">
+          <input id="customTagInput" type="text" maxlength="24" autocomplete="off" data-i18n-placeholder="customTagPlaceholder" placeholder="Add a custom tag">
+          <button id="addCustomTagBtn" type="button" class="btn btn-subtle" data-i18n="addBtn">Add</button>
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <button id="deleteCardBtn" type="button" class="btn btn-danger-ghost" data-i18n="deleteCard" hidden>Delete card</button>
+        <div class="dialog-footer-end">
+          <button id="cardCancelBtn" type="button" class="btn btn-subtle" data-i18n="cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveCard">Save card</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="columnDialog" aria-labelledby="columnDialogTitle">
+    <form id="columnForm" class="modal-form">
+      <div class="dialog-header">
+        <h2 id="columnDialogTitle" data-i18n="addColumn">Add column</h2>
+        <button id="columnCloseBtn" type="button" class="btn btn-icon" aria-label="Close">×</button>
+      </div>
+
+      <label class="field">
+        <span data-i18n="columnNameLabel">Column name</span>
+        <input id="columnNameInput" type="text" maxlength="40" required autocomplete="off" data-i18n-placeholder="columnNamePlaceholder" placeholder="e.g. Review">
+      </label>
+
+      <div id="columnOrderRow" class="field-row" hidden>
+        <button id="colMoveLeftBtn" type="button" class="btn btn-subtle" data-i18n="moveLeft">← Move left</button>
+        <button id="colMoveRightBtn" type="button" class="btn btn-subtle" data-i18n="moveRight">Move right →</button>
+      </div>
+
+      <p id="columnDeleteNote" class="help-note" hidden></p>
+
+      <div class="dialog-footer">
+        <button id="deleteColumnBtn" type="button" class="btn btn-danger-ghost" data-i18n="deleteColumn" hidden>Delete column</button>
+        <div class="dialog-footer-end">
+          <button id="columnCancelBtn" type="button" class="btn btn-subtle" data-i18n="cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveColumn">Save column</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="importDialog" aria-labelledby="importDialogTitle">
+    <div class="modal-form">
+      <div class="dialog-header">
+        <h2 id="importDialogTitle" data-i18n="importPreviewTitle">Import JSON backup</h2>
+        <button id="importCloseBtn" type="button" class="btn btn-icon" aria-label="Close">×</button>
+      </div>
+      <p id="importSummary" class="help-note"></p>
+      <div class="import-actions">
+        <button id="importMergeBtn" type="button" class="btn btn-subtle" data-i18n="importMerge">Merge into current board</button>
+        <button id="importReplaceBtn" type="button" class="btn btn-danger-ghost" data-i18n="importReplace">Replace current board</button>
+        <button id="importCancelBtn" type="button" class="btn btn-subtle" data-i18n="cancel">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastMessage"></span>
+    <button id="toastUndoBtn" type="button" class="toast-undo" hidden>Undo</button>
+  </div>
+</body>
+</html>
