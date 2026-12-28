@@ -46,3 +46,16 @@
 ## 📥 第四層：近期討論收件區（待壓縮）
 
 （目前無）
+## 領域與參考關係
+
+欄與卡片均按 ID 核對，跨頁各自新增須同時保留。復原時也比對另一頁變更，遇同卡異動、替換或過期清除則停寫，提示匯出本頁 JSON。
+
+```knowledge-links
+{
+  "app":"kanban-board",
+  "domain":"文字／資料",
+  "secondary":["看板與本機儲存"],
+  "families":["KNOWLEDGE-TEXT-DATA"],
+  "links":[{"source":"list-match","version":"v004","type":"reference","align":"同父修訂碰撞偵測與鎖內等待跨頁通知","triggers":["storage","R204"],"differences":[]}]
+}
+```

@@ -1634,7 +1634,7 @@ SOFTWARE.</pre></details>
     <button id="toastUndoBtn" type="button" class="toast-undo" hidden>Undo</button>
   </div>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';
@@ -2318,6 +2318,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       sampleReset: 'Sample board restored.',
       undo: 'Undo',
       undone: 'Change undone.',
+      saveBlocked: 'Not saved. Keep this tab open and export JSON before reloading the latest board.',
       storageWarn: 'Browser storage is unavailable; changes apply to this session only.',
       errorBanner: 'Something went wrong. Your saved data is safe.',
       reload: 'Reload',
@@ -2401,6 +2402,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       sampleReset: '已還原範例看板。',
       undo: '復原',
       undone: '已復原變更。',
+      saveBlocked: '未能儲存。請保留本頁並先匯出 JSON，再重載最新看板。',
       storageWarn: '瀏覽器目前無法寫入儲存空間，變更僅保留於本次開啟。',
       errorBanner: '發生非預期錯誤，已儲存的資料不受影響。',
       reload: '重新載入',
@@ -2654,8 +2656,9 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   }
 
   // Load persisted state safely
+  let baseRaw = safeGet(STATE_KEY);
   function loadInitialState() {
-    const raw = safeGet(STATE_KEY);
+    const raw = baseRaw;
     if (raw) {
       try {
         const parsed = JSON.parse(raw);
@@ -2677,7 +2680,6 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   let editingColumnId = null;
   let pendingImport = null;
   let draggingCardId = null;
-  let storageWarned = false;
   let undoSnapshot = null;
   let toastTimer = 0;
 
@@ -2740,13 +2742,115 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     };
   }
 
-  function persistState() {
-    const ok = safeSet(STATE_KEY, JSON.stringify(state));
-    if (!ok && !storageWarned) {
-      storageWarned = true;
-      showToast(str('storageWarn'), { durationMs: 3200 });
+  let baseline = cloneState(state);
+  let lastWrite = null;
+  let pending = false;
+  let saving = false;
+  let removed = false;
+  let replacing = false;
+  const settle = () => new Promise(resolve => setTimeout(resolve, 15));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  function reconcileRows(base, local, remote) {
+    const original = new Map(base.map(row => [row.id, row]));
+    const output = new Map(remote.map(row => [row.id, row]));
+    const localIds = new Set(local.map(row => row.id));
+    const common = base.filter(row => localIds.has(row.id) && output.has(row.id)).map(row => row.id);
+    const order = rows => rows.map(row => row.id).filter(id => common.includes(id));
+    const reordered = !same(common, order(local));
+    if (reordered && !same(common, order(remote))) throw Error('Order conflict');
+    for (const item of local) {
+      const old = original.get(item.id);
+      const current = output.get(item.id);
+      original.delete(item.id);
+      if (same(item, old) || same(item, current)) continue;
+      if (!same(old, current)) throw Error('Edit conflict');
+      output.set(item.id, item);
+    }
+    for (const [id, old] of original) {
+      if (output.has(id) && !same(old, output.get(id))) throw Error('Delete conflict');
+      output.delete(id);
+    }
+    if (!reordered) return [...output.values()];
+    const ids = new Set([...localIds, ...output.keys()]);
+    return [...ids].filter(id => output.has(id)).map(id => output.get(id));
+  }
+
+  function reconcileBoard(base, local, remote) {
+    const columns = reconcileRows(base.columns, local.columns, remote.columns);
+    const cards = reconcileRows(base.cards, local.cards, remote.cards);
+    const ids = new Set(columns.map(c => c.id));
+    if (!columns.length || columns.length > MAX_COLUMNS || cards.length > MAX_CARDS ||
+        cards.some(c => !ids.has(c.columnId))) throw Error('Incompatible board');
+    return { schemaVersion: SCHEMA_VERSION, columns, cards };
+  }
+
+  async function persistState(replace = false) {
+    replacing ||= replace;
+    pending = true;
+    if (saving) return;
+    saving = true;
+    try {
+      while (pending) {
+        await navigator.locks.request(STATE_KEY, async () => {
+          await settle();
+          const raw = localStorage.getItem(STATE_KEY);
+          if (removed || (!raw && baseRaw)) throw Error('Cleared');
+          const changed = raw !== baseRaw;
+          if (changed && replacing) throw Error('Stale replacement');
+          const disk = raw ? JSON.parse(raw) : null;
+          const remote = changed && normalizeState(disk);
+          if (changed && !remote) throw Error('Invalid board');
+          const merged = changed ? reconcileBoard(baseline, state, remote) : state;
+          const undo = changed && undoSnapshot ? reconcileBoard(baseline, undoSnapshot, remote) : undoSnapshot;
+          const revision = uid('rev');
+          const parent = disk?.revision || '';
+          const next = JSON.stringify({ ...merged, revision, parent });
+          localStorage.setItem(STATE_KEY, next);
+          lastWrite = { baseRaw, baseline, revision, parent, replacing };
+          baseRaw = next;
+          baseline = cloneState(merged);
+          pending = replacing = false;
+          if (changed) {
+            state = merged;
+            undoSnapshot = undo;
+            ensureValidMobileCol();
+            renderAll();
+          }
+          await settle();
+        });
+      }
+    } catch {
+      showToast(str('saveBlocked'), { durationMs: 5200 });
+    } finally {
+      saving = false;
     }
   }
+
+  window.addEventListener('storage', event => {
+    if (event.key !== STATE_KEY && event.key !== null) return;
+    try {
+      if (event.newValue !== localStorage.getItem(STATE_KEY) || event.newValue === baseRaw) return;
+      const own = lastWrite;
+      lastWrite = null;
+      if (!event.newValue) {
+        removed = true;
+        return;
+      }
+      const disk = JSON.parse(event.newValue);
+      if (own && disk.revision && disk.revision !== own.revision && disk.parent === own.parent) {
+        // A renderer may see a stale snapshot just after the lock changes hands.
+        baseRaw = own.baseRaw;
+        baseline = own.baseline;
+        persistState(own.replacing);
+      }
+    } catch { showToast(str('saveBlocked')); }
+  });
+  window.addEventListener('beforeunload', event => {
+    if (!pending) return;
+    event.preventDefault();
+    event.returnValue = true;
+  });
 
   function ensureValidMobileCol() {
     if (!state.columns.some(c => c.id === activeMobileColId)) {
@@ -3611,7 +3715,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     pendingImport = null;
     activeTagFilter = '';
     ensureValidMobileCol();
-    persistState();
+    persistState(true);
     importDialog.close();
     renderAll();
     showToast(str('importReplaced'), { undoState: snapshot });
@@ -3690,7 +3794,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     el('searchInput').value = '';
     activeTagFilter = '';
     activeMobileColId = state.columns[0].id;
-    persistState();
+    persistState(true);
     if (helpDialog.open) helpDialog.close();
     renderAll();
     showToast(str('sampleReset'), { undoState: snapshot });
@@ -3775,9 +3879,15 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   window.addEventListener('error', showFatalFallback);
   window.addEventListener('unhandledrejection', showFatalFallback);
   el('errorReloadBtn').onclick = () => history.go(0);
-  el('errorResetBtn').onclick = () => {
-    safeRemove(STATE_KEY);
-    history.go(0);
+  el('errorResetBtn').onclick = async () => {
+    try {
+      await navigator.locks.request(STATE_KEY, async () => {
+        await settle();
+        if (pending || baseRaw !== localStorage.getItem(STATE_KEY)) throw Error('Stale reset');
+        localStorage.removeItem(STATE_KEY);
+        history.go(0);
+      });
+    } catch { showToast(str('saveBlocked')); }
   };
 
   translate();

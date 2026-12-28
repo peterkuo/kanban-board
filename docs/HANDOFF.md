@@ -76,3 +76,9 @@ node tools/preview.mjs
 - **正式網址**：https://peterkuo.github.io/kanban-board/
 - **發布版號**：v001
 - **公關佇列**：已透過 `publish-app.mjs kanban-board --sync --queue` 投遞至 `webApps` 待合批收錄。
+
+## 2026-12-28 · v002 跨頁儲存增量
+
+- KANBAN-BOARD-P0-001 以欄與卡片 ID 核對上次讀取、目前看板與本頁差異。比對同父修訂，並對復原快照套用別頁修改。無法合併或無 Web Locks 時提示先匯出 JSON。部署前的舊分頁仍使用原寫法。
+- Chrome 桌機、手機直橫向與單檔驗證原例、反序、同時寫、到期日、編輯與復原。兩端空白及預填各 10 輪，含清除、延遲事件和第三頁。19 項自動測試、全站 8 道及專案煙霧通過，靜態 0 錯誤 1 警告。
+- [測試範圍](../tools/test-profile.json) 另列待實機，依 R227 r2 限本題獨立增量複驗。P1-001 原級暫緩，未發布。
